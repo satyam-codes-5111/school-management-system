@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { Mail, Lock, Eye, EyeOff, LogIn, GraduationCap } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = "https://school-management-system-1-2u12.onrender.com/api";
 
 function LoginPage() {
   const navigate = useNavigate();
