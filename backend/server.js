@@ -37,7 +37,10 @@ connectDB();
 
 app.use(
   cors({
-    origin: "http://localhost:5173",
+    origin: [
+      "http://localhost:5173",
+      "https://school-management-system-weld-six.vercel.app",
+    ],
     credentials: true,
   }),
 );
