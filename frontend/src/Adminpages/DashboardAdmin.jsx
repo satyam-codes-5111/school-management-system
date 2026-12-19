@@ -36,7 +36,7 @@ const DashboardAdmin = () => {
       setLoading(true);
       setError("");
 
-      const response = await fetch("http://localhost:5000/api/dashboard", {
+      const response = await fetch("/api/dashboard", {
         method: "GET",
         headers: getAuthHeader(),
       });
@@ -73,7 +73,7 @@ const DashboardAdmin = () => {
 
   const loadUsers = async () => {
     try {
-      const response = await fetch("http://localhost:5000/api/admin/users", {
+      const response = await fetch("/api/admin/users", {
         method: "GET",
         headers: getAuthHeader(),
       });

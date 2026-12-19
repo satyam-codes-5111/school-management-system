@@ -11,7 +11,7 @@ import {
   TrendingUp,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = "/api";
 
 function AttendanceHistory() {
   const [records, setRecords] = useState([]);

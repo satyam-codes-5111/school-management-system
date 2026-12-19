@@ -10,7 +10,7 @@ import {
   Award,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = "/api";
 
 function MarksHistory() {
   const [records, setRecords] = useState([]);

@@ -7,7 +7,7 @@ import {
   Loader2,
 } from "lucide-react";
 
-const API = "http://localhost:5000/api";
+const API = "/api";
 
 function TeacherDashboard() {
   const [user, setUser] = useState(null);

@@ -9,7 +9,7 @@ import {
   AlertCircle,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000";
+const API_URL = "";
 
 function MyFees() {
   const [fees, setFees] = useState([]);

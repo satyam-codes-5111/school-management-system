@@ -2,7 +2,7 @@ import dotenv from "dotenv";
 import bcrypt from "bcryptjs";
 
 import connectDB from "../config/db.js";
-import User from "../model/user.js";
+import User from "../models/User.js";
 
 dotenv.config();
 

@@ -38,7 +38,7 @@ function MySubjects() {
       setError("");
 
       const response = await fetch(
-        "http://localhost:5000/api/teachers/my-subjects",
+        "/api/teachers/my-subjects",
         {
           method: "GET",
           headers: getAuthHeader(),

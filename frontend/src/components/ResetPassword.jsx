@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import { LockKeyhole, Eye, EyeOff, CheckCircle } from "lucide-react";
 
-const API_URL = "https://school-management-system-1-2u12.onrender.com/api";
+const API_URL = "/api";
 
 function ResetPassword() {
   const navigate = useNavigate();

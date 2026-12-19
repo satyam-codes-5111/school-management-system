@@ -17,7 +17,7 @@ function MyClasses() {
       setError("");
 
       const response = await fetch(
-        "http://localhost:5000/api/teachers/my-classes",
+        "/api/teachers/my-classes",
         {
           headers: getAuthHeader(),
         }

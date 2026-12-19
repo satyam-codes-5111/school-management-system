@@ -1,7 +1,7 @@
 import React, { useEffect, useState } from "react";
 import { Loader2, Save, UserCircle } from "lucide-react";
 
-const API = "http://localhost:5000/api/teachers/profile/me";
+const API = "/api";
 
 function TeacherProfile() {
   const [formData, setFormData] = useState({

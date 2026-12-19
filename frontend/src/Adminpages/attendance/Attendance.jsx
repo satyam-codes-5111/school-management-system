@@ -12,7 +12,7 @@ import {
   Clock,
 } from "lucide-react";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = "/api";
 
 function Attendance() {
   const [attendance, setAttendance] = useState([]);

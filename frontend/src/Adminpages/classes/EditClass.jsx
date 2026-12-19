@@ -2,7 +2,7 @@ import React, { useEffect, useState } from "react";
 import { ArrowLeft, Save, School } from "lucide-react";
 import { Link, useNavigate, useParams } from "react-router-dom";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = "/api";
 
 function EditClass() {
   const { id } = useParams();

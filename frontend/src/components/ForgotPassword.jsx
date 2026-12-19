@@ -2,7 +2,7 @@ import React, { useState } from "react";
 import { Link, useNavigate } from "react-router-dom";
 import { ArrowLeft, Mail, Send, ShieldCheck } from "lucide-react";
 
-const API_URL = "https://school-management-system-1-2u12.onrender.com/api";
+const API_URL = "/api";
 
 function ForgotPassword() {
   const navigate = useNavigate();

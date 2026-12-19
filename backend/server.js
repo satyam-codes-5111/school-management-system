@@ -1,96 +1,201 @@
 import express from "express";
-import cors from "cors";
 import dotenv from "dotenv";
-
-import connectDB from "./config/db.js";
-
-// Routes
-import authRoutes from "./routes/authRoutes.js";
-import adminRoutes from "./routes/adminRoutes.js";
-import dashboardRoutes from "./routes/dashboardRoutes.js";
-import studentRoutes from "./routes/studentRoutes.js";
-import classRoutes from "./routes/classRoutes.js";
-import subjectRoutes from "./routes/subjectRoutes.js";
-import feeRoutes from "./routes/feeRoutes.js";
-import attendanceRoutes from "./routes/attendanceRoutes.js";
-
-//Teacher Routes
-import teacherRoutes from "./routes/teacherRoutes.js";
-
-
-//Student Routes
-import studentPortalRoutes from "./routes/studentPortalRoutes.js";
+import path from "path";
+import { fileURLToPath } from "url";
 
 dotenv.config();
+
+const __filename = fileURLToPath(import.meta.url);
+const __dirname = path.dirname(__filename);
+const frontendDist = path.join(__dirname, "../frontend/dist");
+
+const API_PROXY_TARGET = (
+  process.env.API_PROXY_TARGET ||
+  "https://school-management-system-1-2u12.onrender.com"
+).replace(/\/+$/, "");
+
+const API_PROXY_TIMEOUT_MS = Number(process.env.API_PROXY_TIMEOUT_MS) || 65000;
+
+const HOP_BY_HOP_HEADERS = new Set([
+  "connection",
+  "keep-alive",
+  "proxy-authenticate",
+  "proxy-authorization",
+  "te",
+  "trailer",
+  "transfer-encoding",
+  "upgrade",
+]);
+
+const SKIP_REQUEST_HEADERS = new Set([
+  ...HOP_BY_HOP_HEADERS,
+  "host",
+  "content-length",
+  "origin",
+  "referer",
+  "accept-encoding",
+]);
+
+const SKIP_RESPONSE_HEADERS = new Set([
+  ...HOP_BY_HOP_HEADERS,
+  "content-encoding",
+  "content-length",
+]);
 
 const app = express();
 
 // ========================================
-// DATABASE
+// SERVER-SIDE /api PROXY TO RENDER BACKEND
 // ========================================
+// Do NOT mount express.json() before this middleware so raw request bodies
+// (JSON, form-data, multipart, etc.) are forwarded byte-for-byte.
+app.use("/api", async (req, res) => {
+  const targetUrl = `${API_PROXY_TARGET}${req.originalUrl}`;
+  const controller = new AbortController();
+  let timedOut = false;
 
-connectDB();
+  const timeoutId = setTimeout(() => {
+    timedOut = true;
+    controller.abort();
+  }, API_PROXY_TIMEOUT_MS);
 
-// ========================================
-// MIDDLEWARE
-// ========================================
+  const onClientClose = () => {
+    if (!res.writableEnded) {
+      controller.abort();
+    }
+  };
+  res.on("close", onClientClose);
 
-app.use(
-  cors({
-    origin: [
-      "http://localhost:5173",
-      "https://school-management-system-weld-six.vercel.app",
-    ],
-    credentials: true,
-  }),
-);
+  try {
+    const forwardHeaders = new Headers();
 
-app.use(express.json());
+    for (const [key, value] of Object.entries(req.headers)) {
+      if (value === undefined) continue;
+      const lower = key.toLowerCase();
+      if (SKIP_REQUEST_HEADERS.has(lower)) continue;
 
-// ========================================
-// API ROUTES
-// ========================================
+      if (Array.isArray(value)) {
+        for (const item of value) {
+          forwardHeaders.append(key, item);
+        }
+      } else {
+        forwardHeaders.set(key, value);
+      }
+    }
 
-app.use("/api/auth", authRoutes);
+    if (req.headers.host) {
+      forwardHeaders.set("x-forwarded-host", req.headers.host);
+    }
+    forwardHeaders.set("x-forwarded-proto", req.protocol || "https");
 
-app.use("/api/admin", adminRoutes);
+    const method = req.method.toUpperCase();
+    let body;
 
-app.use("/api/dashboard", dashboardRoutes);
+    if (method !== "GET" && method !== "HEAD") {
+      const chunks = [];
+      for await (const chunk of req) {
+        chunks.push(chunk);
+      }
+      if (chunks.length > 0) {
+        body = Buffer.concat(chunks);
+      }
+    }
 
-app.use("/api/students", studentRoutes);
+    const upstreamRes = await fetch(targetUrl, {
+      method,
+      headers: forwardHeaders,
+      body,
+      signal: controller.signal,
+      redirect: "manual",
+    });
 
-app.use("/api/teachers", teacherRoutes);
+    const contentType = upstreamRes.headers.get("content-type") || "";
 
-app.use("/api/classes", classRoutes);
+    // If Render returns a non-JSON gateway/cold-start error page (502/503/504),
+    // return structured JSON so the frontend displays a clear error message.
+    if (
+      upstreamRes.status >= 502 &&
+      upstreamRes.status <= 504 &&
+      !contentType.includes("application/json")
+    ) {
+      return res.status(upstreamRes.status).json({
+        success: false,
+        message:
+          "The backend server is currently waking up or temporarily unavailable. Please try again in a moment.",
+      });
+    }
 
-app.use("/api/subjects", subjectRoutes);
+    res.status(upstreamRes.status);
 
-app.use("/api/fees", feeRoutes);
+    upstreamRes.headers.forEach((value, key) => {
+      const lower = key.toLowerCase();
+      if (SKIP_RESPONSE_HEADERS.has(lower) || lower === "set-cookie") return;
+      res.setHeader(key, value);
+    });
 
-app.use("/api/attendance", attendanceRoutes);
+    if (typeof upstreamRes.headers.getSetCookie === "function") {
+      const cookies = upstreamRes.headers.getSetCookie();
+      if (cookies.length > 0) {
+        res.setHeader("set-cookie", cookies);
+      }
+    }
 
-app.use("/api/student", studentPortalRoutes);
+    if (
+      method === "HEAD" ||
+      upstreamRes.status === 204 ||
+      upstreamRes.status === 205 ||
+      upstreamRes.status === 304
+    ) {
+      return res.end();
+    }
 
-// ========================================
-// HEALTH CHECK
-// ========================================
+    const responseBuffer = Buffer.from(await upstreamRes.arrayBuffer());
+    return res.send(responseBuffer);
+  } catch (error) {
+    if (res.headersSent) {
+      return res.end();
+    }
 
-app.get("/", (req, res) => {
-  res.status(200).json({
-    success: true,
-    message: "School Management System API is running.",
-  });
+    if (timedOut) {
+      console.error(
+        `[API Proxy Timeout] ${req.method} ${req.originalUrl} timed out after ${API_PROXY_TIMEOUT_MS}ms`,
+      );
+      return res.status(504).json({
+        success: false,
+        message:
+          "The backend server took too long to respond (it may be waking up from a cold start). Please try again in a moment.",
+      });
+    }
+
+    if (error?.name === "AbortError") {
+      return res.end();
+    }
+
+    console.error(
+      `[API Proxy Error] ${req.method} ${req.originalUrl}:`,
+      error?.message || error,
+    );
+    return res.status(502).json({
+      success: false,
+      message: "Unable to reach the backend server. Please try again shortly.",
+    });
+  } finally {
+    clearTimeout(timeoutId);
+    res.removeListener("close", onClientClose);
+  }
 });
 
 // ========================================
-// 404
+// FRONTEND STATIC & SPA FALLBACK
 // ========================================
 
-app.use((req, res) => {
-  res.status(404).json({
-    success: false,
-    message: "API route not found.",
-  });
+app.use(express.static(frontendDist));
+
+app.use((req, res, next) => {
+  if (req.method === "GET" && !req.path.startsWith("/api")) {
+    return res.sendFile(path.join(frontendDist, "index.html"));
+  }
+  next();
 });
 
 // ========================================
@@ -110,8 +215,9 @@ app.use((err, req, res, next) => {
 // SERVER
 // ========================================
 
-const PORT = process.env.PORT || 5000;
+const PORT = process.env.PORT || 3000;
 
-app.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
+app.listen(PORT, "0.0.0.0", () => {
+  console.log(`Server running on http://0.0.0.0:${PORT}`);
+  console.log(`Proxying /api/* requests to ${API_PROXY_TARGET}`);
 });

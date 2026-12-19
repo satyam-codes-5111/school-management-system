@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import { getAuthHeader } from "../utils/auth";
 
-const API_URL = "http://localhost:5000/api";
+const API_URL = "/api";
 
 function AdminProfile() {
   // =====================================================
